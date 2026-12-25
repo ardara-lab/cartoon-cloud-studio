@@ -4,7 +4,6 @@ Usage:
   blender --background --factory-startup --python benchmarks/reference_scene/blender_scene.py -- --output artifacts/preview.png --scale 1
 """
 import argparse
-import math
 import os
 import sys
 
@@ -80,7 +79,6 @@ def main():
     cloth = material("Character indigo clothing", (0.12, 0.20, 0.48))
     leaf = material("Painted foliage", (0.12, 0.34, 0.22))
 
-    # Ground and depth layers.
     cube("Foreground cobbled ground", (0, 0.2, -0.28), (8.5, 8.5, 0.45), stone, 0.12)
     cube("Rear wall", (0, 3.0, 2.1), (8.0, 0.35, 5.0), plaster, 0.12)
     cube("Left deep doorway", (-2.45, 2.78, 1.55), (1.45, 0.12, 2.6), teal, 0.06)
@@ -91,27 +89,23 @@ def main():
         cube("Window horizontal frame", (2.05, 2.55, z), (1.85, 0.12, 0.11), cream, 0.025)
     cube("Window vertical frame", (2.05, 2.54, 2.25), (0.11, 0.12, 1.7), cream, 0.025)
 
-    # Foreground props and midground foliage.
     cube("Market counter", (1.45, 0.5, 0.28), (1.8, 0.8, 0.55), teal, 0.12)
     cube("Counter top", (1.45, 0.48, 0.59), (1.95, 0.9, 0.12), ochre, 0.06)
     for x, z, s in [(-3.1, 1.0, 0.7), (-2.8, 1.7, 0.52), (3.1, 1.0, 0.75), (3.25, 1.8, 0.55)]:
         uv_sphere("Stylized painted foliage cluster", (x, 1.8, z), (s, 0.42, s), leaf)
 
-    # Character is deliberately a flat 2D cutout with dark silhouette accents.
     uv_sphere("2D character head", (-0.65, -0.35, 2.02), (0.48, 0.13, 0.48), skin)
     cube("2D character torso", (-0.65, -0.34, 1.13), (0.72, 0.16, 1.05), cloth, 0.12)
-    for x, z, angle in [(-0.95, 1.15, -0.25), (-0.35, 1.15, 0.25)]:
-        limb = cube("Character arm cutout", (x, -0.45, z), (0.16, 0.15, 0.9), skin, 0.07)
+    for x, angle in [(-0.95, -0.25), (-0.35, 0.25)]:
+        limb = cube("Character arm cutout", (x, -0.45, 1.15), (0.16, 0.15, 0.9), skin, 0.07)
         limb.rotation_euler[1] = angle
     for x, angle in [(-0.83, -0.08), (-0.47, 0.08)]:
         leg = cube("Character leg cutout", (x, -0.4, 0.42), (0.19, 0.17, 0.85), ink, 0.06)
         leg.rotation_euler[1] = angle
-    # Face details as simple graphic marks.
     for x in (-0.81, -0.49):
         uv_sphere("Eye", (x, -0.495, 2.1), (0.045, 0.025, 0.065), ink)
     cube("Mouth", (-0.65, -0.50, 1.91), (0.16, 0.025, 0.035), ink, 0.01)
 
-    # Lighting: warm key and cool shadow fill.
     bpy.ops.object.light_add(type="AREA", location=(-3.5, -4.5, 7.0))
     key = bpy.context.object
     key.name = "Warm cinematic key"
@@ -133,15 +127,21 @@ def main():
     camera = bpy.context.object
     camera.name = "Vertical benchmark camera"
     aim(camera, (0.0, 1.05, 1.65))
-    camera.data.lens = 52
+    camera.data.lens = 48
     bpy.context.scene.camera = camera
     camera.data.dof.use_dof = True
     camera.data.dof.focus_object = bpy.data.objects.get("2D character head")
     camera.data.dof.aperture_fstop = 8.0
 
     scene = bpy.context.scene
-    scene.render.engine = "BLENDER_EEVEE_NEXT"
-    scene.eevee.taa_render_samples = 32
+    # Blender 5.0 exposes EEVEE as BLENDER_EEVEE (the former *_NEXT
+    # identifier is not present in its render-engine enum).
+    available_engines = {item.identifier for item in scene.render.bl_rna.properties["engine"].enum_items}
+    if "BLENDER_EEVEE" not in available_engines:
+        raise RuntimeError(f"EEVEE is unavailable; engines={sorted(available_engines)}")
+    scene.render.engine = "BLENDER_EEVEE"
+    if hasattr(scene, "eevee"):
+        scene.eevee.taa_render_samples = 32
     scene.render.resolution_x = 540
     scene.render.resolution_y = 960
     scene.render.resolution_percentage = 100 * cfg.scale
@@ -150,10 +150,10 @@ def main():
     scene.world.color = (0.035, 0.035, 0.07)
     scene.view_settings.view_transform = "Standard"
     scene.view_settings.look = "Medium High Contrast"
-    scene.display.shading.light = "STUDIO"
     scene.render.filepath = os.path.abspath(cfg.output)
-    scene.camera.data.lens = 48
     bpy.ops.render.render(write_still=True)
+    if not os.path.isfile(cfg.output) or os.path.getsize(cfg.output) == 0:
+        raise RuntimeError("Blender completed without producing a non-empty output PNG")
     print("BENCHMARK_RENDER=" + os.path.abspath(cfg.output))
 
 
