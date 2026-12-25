@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ardara-lab/cartoon-cloud-studio/blob/main/schemas/visual-style.schema.json",
+  "title": "Cartoon Cloud Studio Reference Visual Style",
+  "description": "Machine-readable visual target derived from the supplied reference ZIP.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["profile_version", "source", "format", "characters", "environment", "outlines", "lighting", "color", "camera", "effects", "captions"],
+  "properties": {
+    "profile_version": { "const": "1.0.0" },
+    "source": {
+      "type": "object", "additionalProperties": false,
+      "required": ["style_bible", "frame_directory", "frame_count"],
+      "properties": {
+        "style_bible": { "const": "references/STYLE_BIBLE.md" },
+        "frame_directory": { "const": "references/frames/" },
+        "frame_count": { "const": 38, "description": "Number of supplied frame images in the reference ZIP." }
+      }
+    },
+    "format": {
+      "type": "object", "additionalProperties": false,
+      "required": ["width", "height", "fps", "orientation"],
+      "properties": {
+        "width": { "const": 1080 },
+        "height": { "const": 1920 },
+        "fps": { "const": 30 },
+        "orientation": { "const": "vertical" }
+      }
+    },
+    "characters": {
+      "type": "object", "additionalProperties": false,
+      "required": ["render_style", "face_style", "outline", "color_treatment", "receive_scene_lighting", "cast_ground_shadows"],
+      "properties": {
+        "render_style": { "const": "flat_2d_cartoon" },
+        "face_style": { "const": "simple_expressive" },
+        "outline": { "const": "thin_dark" },
+        "color_treatment": { "const": "flat_colors" },
+        "receive_scene_lighting": { "const": true },
+        "cast_ground_shadows": { "const": true },
+        "emissive_only": { "const": false }
+      }
+    },
+    "environment": {
+      "type": "object", "additionalProperties": false,
+      "required": ["render_style", "texture_style", "depth_layers", "background_depth_of_field"],
+      "properties": {
+        "render_style": { "const": "dimensional_3d_toon" },
+        "texture_style": { "const": "hand_painted" },
+        "depth_layers": { "const": ["foreground", "midground", "background"] },
+        "background_depth_of_field": { "const": "soft" },
+        "flat_vector_environment": { "const": false }
+      }
+    },
+    "outlines": {
+      "type": "object", "additionalProperties": false,
+      "required": ["geometry_edges", "geometry_creases", "style"],
+      "properties": {
+        "geometry_edges": { "const": true },
+        "geometry_creases": { "const": true },
+        "style": { "const": "thin_black_ink" }
+      }
+    },
+    "lighting": {
+      "type": "object", "additionalProperties": false,
+      "required": ["key_light", "shadow_fill", "motivated_light_pools", "lighting_affects_characters", "story_driven_changes"],
+      "properties": {
+        "key_light": { "const": "warm" },
+        "shadow_fill": { "const": "blue_purple" },
+        "motivated_light_pools": { "const": true },
+        "lighting_affects_characters": { "const": true },
+        "story_driven_changes": { "const": true }
+      }
+    },
+    "color": {
+      "type": "object", "additionalProperties": false,
+      "required": ["saturation_median_min", "saturation_median_max", "luminance_mean_min", "luminance_mean_max", "luminance_std_min", "luminance_std_max"],
+      "properties": {
+        "saturation_median_min": { "const": 0.38 },
+        "saturation_median_max": { "const": 0.65 },
+        "luminance_mean_min": { "const": 0.43 },
+        "luminance_mean_max": { "const": 0.54 },
+        "luminance_std_min": { "const": 0.21 },
+        "luminance_std_max": { "const": 0.29 },
+        "measurement_note": { "type": "string" }
+      }
+    },
+    "camera": {
+      "type": "object", "additionalProperties": false,
+      "required": ["near_static_frame_ratio_min", "near_static_frame_ratio_max", "near_static_threshold_px_per_frame", "ease_out_burst_frames_min", "ease_out_burst_frames_max", "preferred_transitions"],
+      "properties": {
+        "near_static_frame_ratio_min": { "const": 0.8 },
+        "near_static_frame_ratio_max": { "const": 0.8 },
+        "near_static_threshold_px_per_frame": { "const": 0.5 },
+        "ease_out_burst_frames_min": { "const": 8 },
+        "ease_out_burst_frames_max": { "const": 10 },
+        "preferred_transitions": {
+          "type": "array", "items": { "enum": ["object_follow", "whip_pan", "fly_through", "short_dissolve"] },
+          "minItems": 1, "uniqueItems": true
+        },
+        "hard_cuts": { "const": "rare" },
+        "low_camera_heights": { "const": true },
+        "motivated_dutch_tilts": { "const": true }
+      }
+    },
+    "effects": {
+      "type": "array", "uniqueItems": true,
+      "items": { "enum": ["dust_puffs", "sparks", "glow_aura", "splash_sprites", "speed_lines", "smoke", "stars", "music_notes", "light_shafts"] }
+    },
+    "captions": {
+      "type": "object", "additionalProperties": false,
+      "required": ["enabled_by_default"],
+      "properties": {
+        "enabled_by_default": { "const": false },
+        "enable_only_when_requested": { "const": true }
+      }
+    },
+    "audio_reference": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "integrated_loudness_lufs": { "const": -14 },
+        "loudness_range_lu": { "const": 2.4 },
+        "music_sfx_below_speech_db_min": { "const": 5 },
+        "music_sfx_below_speech_db_max": { "const": 10 },
+        "narration_words_per_second_min": { "const": 3.5 },
+        "narration_words_per_second_max": { "const": 4.1 }
+      }
+    }
+  }
+}
