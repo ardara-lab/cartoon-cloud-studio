@@ -1,0 +1,52 @@
+name: Render Three.js reference benchmark
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "benchmarks/threejs/**"
+      - ".github/workflows/render-threejs-benchmark.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  threejs-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        working-directory: benchmarks/threejs
+        run: |
+          npm install
+          npx playwright install --with-deps chromium
+      - name: Render Three.js preview
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          node benchmarks/threejs/render.mjs
+          test -s artifacts/threejs-reference.png
+      - name: Validate PNG
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil
+          python3 - <<'PY'
+          from PIL import Image, ImageStat
+          image = Image.open("artifacts/threejs-reference.png").convert("RGB")
+          assert image.size == (540, 960), image.size
+          stats = ImageStat.Stat(image)
+          assert max(stats.stddev) > 15, stats.stddev
+          print("PNG_OK", image.size, "stddev=", stats.stddev)
+          PY
+      - name: Upload preview artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: threejs-reference-preview
+          path: artifacts/threejs-reference.png
+          retention-days: 7
