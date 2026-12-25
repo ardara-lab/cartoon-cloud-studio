@@ -1,0 +1,43 @@
+name: Render reference benchmark
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "benchmarks/reference_scene/**"
+      - ".github/workflows/render-reference-benchmark.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  blender-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install Blender and image inspector
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender python3-pil
+      - name: Render vertical preview
+        run: |
+          mkdir -p artifacts
+          blender --background --factory-startup --python benchmarks/reference_scene/blender_scene.py -- --output artifacts/blender-reference.png
+      - name: Validate rendered image
+        run: |
+          python3 - <<'PY'
+          from PIL import Image, ImageStat
+          image = Image.open("artifacts/blender-reference.png").convert("RGB")
+          assert image.size == (540, 960), image.size
+          stats = ImageStat.Stat(image)
+          assert max(stats.stddev) > 15, stats.stddev
+          print("PNG_OK", image.size, "stddev=", stats.stddev)
+          PY
+      - name: Upload preview artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: blender-reference-preview
+          path: artifacts/blender-reference.png
+          retention-days: 7
