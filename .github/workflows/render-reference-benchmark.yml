@@ -23,10 +23,14 @@ jobs:
           sudo apt-get install -y blender python3-pil
       - name: Render vertical preview
         run: |
+          set -euo pipefail
           mkdir -p artifacts
+          blender --version
           blender --background --factory-startup --python benchmarks/reference_scene/blender_scene.py -- --output artifacts/blender-reference.png
+          test -s artifacts/blender-reference.png
       - name: Validate rendered image
         run: |
+          set -euo pipefail
           python3 - <<'PY'
           from PIL import Image, ImageStat
           image = Image.open("artifacts/blender-reference.png").convert("RGB")
