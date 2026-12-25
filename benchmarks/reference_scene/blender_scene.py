@@ -1,0 +1,161 @@
+"""Procedural 9:16 toon scene benchmark for Blender headless.
+
+Usage:
+  blender --background --factory-startup --python benchmarks/reference_scene/blender_scene.py -- --output artifacts/preview.png --scale 1
+"""
+import argparse
+import math
+import os
+import sys
+
+import bpy
+from mathutils import Vector
+
+
+def args_after_double_dash():
+    argv = sys.argv
+    argv = argv[argv.index("--") + 1:] if "--" in argv else []
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", default="artifacts/blender-reference.png")
+    parser.add_argument("--scale", type=int, choices=(1, 2), default=1)
+    return parser.parse_args(argv)
+
+
+def material(name, color, roughness=0.8, metallic=0.0):
+    mat = bpy.data.materials.new(name)
+    mat.diffuse_color = (*color, 1.0)
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs["Base Color"].default_value = (*color, 1.0)
+    bsdf.inputs["Roughness"].default_value = roughness
+    bsdf.inputs["Metallic"].default_value = metallic
+    return mat
+
+
+def assign(obj, mat):
+    obj.data.materials.append(mat)
+    return obj
+
+
+def cube(name, loc, scale, mat, bevel=0.08):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=loc)
+    obj = bpy.context.object
+    obj.name = name
+    obj.dimensions = scale
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    if bevel:
+        mod = obj.modifiers.new("Soft hand-shaped edges", "BEVEL")
+        mod.width = bevel
+        mod.segments = 3
+    obj.modifiers.new("Weighted corner normals", "WEIGHTED_NORMAL")
+    return assign(obj, mat)
+
+
+def uv_sphere(name, loc, scale, mat):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=16, location=loc)
+    obj = bpy.context.object
+    obj.name = name
+    obj.scale = scale
+    bpy.ops.object.shade_smooth()
+    return assign(obj, mat)
+
+
+def aim(obj, target):
+    obj.rotation_euler = (Vector(target) - obj.location).to_track_quat("-Z", "Y").to_euler()
+
+
+def main():
+    cfg = args_after_double_dash()
+    os.makedirs(os.path.dirname(os.path.abspath(cfg.output)), exist_ok=True)
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.object.delete(use_global=False)
+
+    plaster = material("Warm painted plaster", (0.62, 0.31, 0.19))
+    teal = material("Deep teal painted wood", (0.035, 0.23, 0.25))
+    ochre = material("Sunlit ochre", (0.95, 0.55, 0.16))
+    stone = material("Blue violet shadow stone", (0.13, 0.16, 0.29))
+    cream = material("Warm cream", (0.98, 0.83, 0.58))
+    ink = material("Ink dark", (0.025, 0.025, 0.04))
+    skin = material("Character flat warm tone", (0.96, 0.69, 0.48))
+    cloth = material("Character indigo clothing", (0.12, 0.20, 0.48))
+    leaf = material("Painted foliage", (0.12, 0.34, 0.22))
+
+    # Ground and depth layers.
+    cube("Foreground cobbled ground", (0, 0.2, -0.28), (8.5, 8.5, 0.45), stone, 0.12)
+    cube("Rear wall", (0, 3.0, 2.1), (8.0, 0.35, 5.0), plaster, 0.12)
+    cube("Left deep doorway", (-2.45, 2.78, 1.55), (1.45, 0.12, 2.6), teal, 0.06)
+    cube("Door inset", (-2.45, 2.68, 1.5), (1.12, 0.08, 2.25), stone, 0.04)
+    cube("Right window recess", (2.05, 2.76, 2.25), (1.85, 0.12, 1.75), teal, 0.05)
+    cube("Window warm interior", (2.05, 2.66, 2.25), (1.55, 0.06, 1.43), ochre, 0.03)
+    for z in (1.42, 3.08):
+        cube("Window horizontal frame", (2.05, 2.55, z), (1.85, 0.12, 0.11), cream, 0.025)
+    cube("Window vertical frame", (2.05, 2.54, 2.25), (0.11, 0.12, 1.7), cream, 0.025)
+
+    # Foreground props and midground foliage.
+    cube("Market counter", (1.45, 0.5, 0.28), (1.8, 0.8, 0.55), teal, 0.12)
+    cube("Counter top", (1.45, 0.48, 0.59), (1.95, 0.9, 0.12), ochre, 0.06)
+    for x, z, s in [(-3.1, 1.0, 0.7), (-2.8, 1.7, 0.52), (3.1, 1.0, 0.75), (3.25, 1.8, 0.55)]:
+        uv_sphere("Stylized painted foliage cluster", (x, 1.8, z), (s, 0.42, s), leaf)
+
+    # Character is deliberately a flat 2D cutout with dark silhouette accents.
+    uv_sphere("2D character head", (-0.65, -0.35, 2.02), (0.48, 0.13, 0.48), skin)
+    cube("2D character torso", (-0.65, -0.34, 1.13), (0.72, 0.16, 1.05), cloth, 0.12)
+    for x, z, angle in [(-0.95, 1.15, -0.25), (-0.35, 1.15, 0.25)]:
+        limb = cube("Character arm cutout", (x, -0.45, z), (0.16, 0.15, 0.9), skin, 0.07)
+        limb.rotation_euler[1] = angle
+    for x, angle in [(-0.83, -0.08), (-0.47, 0.08)]:
+        leg = cube("Character leg cutout", (x, -0.4, 0.42), (0.19, 0.17, 0.85), ink, 0.06)
+        leg.rotation_euler[1] = angle
+    # Face details as simple graphic marks.
+    for x in (-0.81, -0.49):
+        uv_sphere("Eye", (x, -0.495, 2.1), (0.045, 0.025, 0.065), ink)
+    cube("Mouth", (-0.65, -0.50, 1.91), (0.16, 0.025, 0.035), ink, 0.01)
+
+    # Lighting: warm key and cool shadow fill.
+    bpy.ops.object.light_add(type="AREA", location=(-3.5, -4.5, 7.0))
+    key = bpy.context.object
+    key.name = "Warm cinematic key"
+    key.data.energy = 950
+    key.data.color = (1.0, 0.62, 0.34)
+    key.data.shape = "DISK"
+    key.data.size = 5.0
+    aim(key, (0, 1, 1.3))
+
+    bpy.ops.object.light_add(type="AREA", location=(4.0, -1.0, 4.5))
+    fill = bpy.context.object
+    fill.name = "Cool blue violet fill"
+    fill.data.energy = 420
+    fill.data.color = (0.28, 0.38, 1.0)
+    fill.data.size = 4.0
+    aim(fill, (0, 1, 1.0))
+
+    bpy.ops.object.camera_add(location=(0.0, -10.8, 3.1))
+    camera = bpy.context.object
+    camera.name = "Vertical benchmark camera"
+    aim(camera, (0.0, 1.05, 1.65))
+    camera.data.lens = 52
+    bpy.context.scene.camera = camera
+    camera.data.dof.use_dof = True
+    camera.data.dof.focus_object = bpy.data.objects.get("2D character head")
+    camera.data.dof.aperture_fstop = 8.0
+
+    scene = bpy.context.scene
+    scene.render.engine = "BLENDER_EEVEE_NEXT"
+    scene.eevee.taa_render_samples = 32
+    scene.render.resolution_x = 540
+    scene.render.resolution_y = 960
+    scene.render.resolution_percentage = 100 * cfg.scale
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.film_transparent = False
+    scene.world.color = (0.035, 0.035, 0.07)
+    scene.view_settings.view_transform = "Standard"
+    scene.view_settings.look = "Medium High Contrast"
+    scene.display.shading.light = "STUDIO"
+    scene.render.filepath = os.path.abspath(cfg.output)
+    scene.camera.data.lens = 48
+    bpy.ops.render.render(write_still=True)
+    print("BENCHMARK_RENDER=" + os.path.abspath(cfg.output))
+
+
+if __name__ == "__main__":
+    main()
