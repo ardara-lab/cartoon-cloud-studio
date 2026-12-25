@@ -1,0 +1,10 @@
+{
+  "schema_version": "9.9.9",
+  "project": {"id": "bad", "title": "", "duration_seconds": -1, "units": "feet"},
+  "world": {"gravity": [0, -9.81], "scale_reference": {"character_height_m": 0, "door_height_m": 0, "camera_eye_height_m": -1}},
+  "assets": [],
+  "scenes": [],
+  "audio": [],
+  "subtitles": [],
+  "output": {"width": 100, "height": 100, "fps": 27, "container": "avi", "video_codec": "unknown"}
+}
