@@ -1,9 +1,11 @@
 import { chromium } from 'playwright';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
-import { resolve, extname } from 'node:path';
+import { resolve, extname, relative, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
-const root=resolve('.');
+const here=dirname(fileURLToPath(import.meta.url));
+const root=resolve(here,'../..');
 const mime={'.html':'text/html','.js':'text/javascript','.json':'application/json'};
 const server=createServer(async(req,res)=>{
  try{
@@ -21,11 +23,12 @@ try{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  const start=performance.now();await page.goto('http://127.0.0.1:4173/benchmarks/threejs/index.html',{waitUntil:'networkidle'});
  await page.waitForFunction(()=>window.__BENCHMARK_READY__!==undefined,{timeout:30000});
- await page.screenshot({path:'../../artifacts/threejs-reference.png'});
+ const output=resolve(root,'artifacts/threejs-reference.png');
+ await page.screenshot({path:output});
  const info=await page.evaluate(()=>window.__BENCHMARK_READY__);
  const elapsed=performance.now()-start;
  if(errors.length)throw new Error(errors.join('; '));
- const f=await stat('../../artifacts/threejs-reference.png');
+ const f=await stat(output);
  if(f.size<10000)throw new Error('PNG unexpectedly small: '+f.size);
  console.log(JSON.stringify({status:'ok',elapsed_ms:Math.round(elapsed),png_bytes:f.size,...info}));
 }finally{if(browser)await browser.close();server.close();}
