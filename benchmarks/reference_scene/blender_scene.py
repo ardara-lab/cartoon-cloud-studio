@@ -134,12 +134,13 @@ def main():
     camera.data.dof.aperture_fstop = 8.0
 
     scene = bpy.context.scene
-    # Blender 5.0 exposes EEVEE as BLENDER_EEVEE (the former *_NEXT
-    # identifier is not present in its render-engine enum).
+    # Blender 4.x exposes EEVEE Next; Blender 5.0 currently exposes
+    # the compatible EEVEE identifier. Select whichever this build provides.
     available_engines = {item.identifier for item in scene.render.bl_rna.properties["engine"].enum_items}
-    if "BLENDER_EEVEE" not in available_engines:
+    eevee_engine = next((name for name in ("BLENDER_EEVEE_NEXT", "BLENDER_EEVEE") if name in available_engines), None)
+    if eevee_engine is None:
         raise RuntimeError(f"EEVEE is unavailable; engines={sorted(available_engines)}")
-    scene.render.engine = "BLENDER_EEVEE"
+    scene.render.engine = eevee_engine
     if hasattr(scene, "eevee"):
         scene.eevee.taa_render_samples = 32
     scene.render.resolution_x = 540
