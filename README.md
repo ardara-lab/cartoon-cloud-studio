@@ -4,11 +4,11 @@ Cloud-first toolkit for producing short 3D cartoon videos from a mobile browser 
 
 ## Project status
 
-**Stage: foundation / architecture definition.** This repository is newly created. No renderer, MCP server, deployment, or end-to-end video export is currently verified.
+**Stage: foundation / renderer proof-of-concept.** The Blender headless preview workflow has completed successfully on GitHub Actions (540×960 PNG, render validation, and artifact upload). This proves that a small cloud-side Blender render can run in CI; it does **not** prove production video rendering, GPU acceleration, a deployed service, or an end-to-end workflow. The Three.js benchmark is being repaired and re-tested.
 
 ## Product goals
 
-- Mobile-first operation: author, configure, and monitor production from an Android browser; no local PC or command-line setup.
+- Mobile-first operation: author, configure, and monitor production from a mobile browser; no local PC or command-line setup.
 - Claude-compatible remote MCP interface, kept separate from the rendering backend.
 - Structured story and shot plans that can be validated before rendering.
 - 3D scenes, environment, props, animation, camera, lighting, sound, subtitles, and MP4 output.
@@ -27,19 +27,20 @@ Cloud-first toolkit for producing short 3D cartoon videos from a mobile browser 
 ## Planned milestones
 
 - [ ] M0 — Repository foundation, requirements, threat model, and cost/limit matrix.
-- [ ] M1 — Minimal scene schema and deterministic validation.
-- [ ] M2 — Headless preview renderer and visual regression fixtures.
+- [x] M1 — Minimal scene schema and deterministic validation.
+- [ ] M2 — Headless preview renderer and visual regression fixtures (**partial**: Blender cloud PNG render passes; visual fidelity and Three.js parity are not yet approved).
 - [ ] M3 — Hosted render job runner with artifacts and resumable status.
 - [ ] M4 — Remote MCP server with Claude-compatible authentication and tools.
 - [ ] M5 — Audio, TTS integration boundary, subtitles, and FFmpeg assembly.
-- [ ] M6 — End-to-end Android-browser setup guide and tested sample production.
+- [ ] M6 — End-to-end mobile-browser setup guide and tested sample production.
 
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
 - [Development plan](docs/ROADMAP.md)
 - [Mobile-first operating model](docs/MOBILE_WORKFLOW.md)
+- [Reference visual standard](docs/REFERENCE_VISUAL_STANDARD.md)
 
 ## Current limitations
 
-This repository is a clean starting point. It does not yet deploy anything or produce video. Free-tier availability, quotas, execution time, storage retention, and GPU availability must be checked before selecting a production runner.
+The Blender workflow currently renders a **single still preview**, not an animated scene or MP4. The preview is a technical smoke test and still has obvious composition and asset-detail gaps; it is not yet a visual-quality pass. There is no deployed MCP service, job queue, persistent production storage, audio pipeline, or verified end-to-end mobile workflow. GitHub Actions is a CI/benchmark runner with quotas and retention limits, not a promise of unlimited free production rendering. Provider free-tier availability, quotas, execution time, storage retention, and GPU availability must be checked before selecting a production runner.
