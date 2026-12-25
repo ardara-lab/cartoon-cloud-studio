@@ -8,8 +8,9 @@ Run from the repository root:
 cd benchmarks/threejs
 npm install
 npx playwright install chromium
-mkdir -p ../../artifacts
-npm run render
+cd ../..
+mkdir -p artifacts
+node benchmarks/threejs/render.mjs
 ```
 
 Output: `artifacts/threejs-reference.png` relative to the repository root.
