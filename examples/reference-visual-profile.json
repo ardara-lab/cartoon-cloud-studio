@@ -1,0 +1,75 @@
+{
+  "profile_version": "1.0.0",
+  "source": {
+    "style_bible": "references/STYLE_BIBLE.md",
+    "frame_directory": "references/frames/",
+    "frame_count": 38
+  },
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "orientation": "vertical"
+  },
+  "characters": {
+    "render_style": "flat_2d_cartoon",
+    "face_style": "simple_expressive",
+    "outline": "thin_dark",
+    "color_treatment": "flat_colors",
+    "receive_scene_lighting": true,
+    "cast_ground_shadows": true,
+    "emissive_only": false
+  },
+  "environment": {
+    "render_style": "dimensional_3d_toon",
+    "texture_style": "hand_painted",
+    "depth_layers": ["foreground", "midground", "background"],
+    "background_depth_of_field": "soft",
+    "flat_vector_environment": false
+  },
+  "outlines": {
+    "geometry_edges": true,
+    "geometry_creases": true,
+    "style": "thin_black_ink"
+  },
+  "lighting": {
+    "key_light": "warm",
+    "shadow_fill": "blue_purple",
+    "motivated_light_pools": true,
+    "lighting_affects_characters": true,
+    "story_driven_changes": true
+  },
+  "color": {
+    "saturation_median_min": 0.38,
+    "saturation_median_max": 0.65,
+    "luminance_mean_min": 0.43,
+    "luminance_mean_max": 0.54,
+    "luminance_std_min": 0.21,
+    "luminance_std_max": 0.29,
+    "measurement_note": "Reference-study medians and ranges; use as aggregate diagnostics, not exact per-frame constraints."
+  },
+  "camera": {
+    "near_static_frame_ratio_min": 0.8,
+    "near_static_frame_ratio_max": 0.8,
+    "near_static_threshold_px_per_frame": 0.5,
+    "ease_out_burst_frames_min": 8,
+    "ease_out_burst_frames_max": 10,
+    "preferred_transitions": ["object_follow", "whip_pan", "fly_through", "short_dissolve"],
+    "hard_cuts": "rare",
+    "low_camera_heights": true,
+    "motivated_dutch_tilts": true
+  },
+  "effects": ["dust_puffs", "sparks", "glow_aura", "splash_sprites", "speed_lines", "smoke", "stars", "music_notes", "light_shafts"],
+  "captions": {
+    "enabled_by_default": false,
+    "enable_only_when_requested": true
+  },
+  "audio_reference": {
+    "integrated_loudness_lufs": -14,
+    "loudness_range_lu": 2.4,
+    "music_sfx_below_speech_db_min": 5,
+    "music_sfx_below_speech_db_max": 10,
+    "narration_words_per_second_min": 3.5,
+    "narration_words_per_second_max": 4.1
+  }
+}
