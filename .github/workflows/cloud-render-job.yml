@@ -1,0 +1,124 @@
+name: Cloud render job
+
+on:
+  workflow_dispatch:
+    inputs:
+      renderer:
+        description: Preview renderer
+        required: true
+        type: choice
+        options:
+          - blender
+          - threejs
+        default: blender
+      blender_scale:
+        description: Blender output scale (ignored by Three.js)
+        required: true
+        type: choice
+        options:
+          - "1"
+          - "2"
+        default: "1"
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Blender
+        if: inputs.renderer == 'blender'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender python3-pil libegl1 libgl1 libgles2
+
+      - name: Set up Node
+        if: inputs.renderer == 'threejs'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Three.js and Chromium
+        if: inputs.renderer == 'threejs'
+        working-directory: benchmarks/threejs
+        run: |
+          npm install
+          npx playwright install --with-deps chromium
+
+      - name: Render with Blender
+        if: inputs.renderer == 'blender'
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          blender --version
+          blender --background --factory-startup --python benchmarks/reference_scene/blender_scene.py -- --output artifacts/preview.png --scale "${{ inputs.blender_scale }}"
+          test -s artifacts/preview.png
+
+      - name: Render with Three.js
+        if: inputs.renderer == 'threejs'
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          node benchmarks/threejs/render.mjs
+          cp artifacts/threejs-reference.png artifacts/preview.png
+          test -s artifacts/preview.png
+
+      - name: Validate preview
+        run: |
+          set -euo pipefail
+          if [ "${{ inputs.renderer }}" = "blender" ]; then
+            EXPECTED_WIDTH=$((540 * ${{ inputs.blender_scale }}))
+            EXPECTED_HEIGHT=$((960 * ${{ inputs.blender_scale }}))
+          else
+            EXPECTED_WIDTH=540
+            EXPECTED_HEIGHT=960
+          fi
+          python3 - <<'PY'
+          import os
+          from PIL import Image, ImageStat
+          image = Image.open("artifacts/preview.png").convert("RGB")
+          expected = (int(os.environ["EXPECTED_WIDTH"]), int(os.environ["EXPECTED_HEIGHT"]))
+          assert image.size == expected, (image.size, expected)
+          stats = ImageStat.Stat(image)
+          assert max(stats.stddev) > 15, stats.stddev
+          print("PREVIEW_OK", image.size, "stddev=", stats.stddev)
+          PY
+        env:
+          EXPECTED_WIDTH: ${{ inputs.renderer == 'blender' && format('{0}', 540 * fromJSON(inputs.blender_scale)) || '540' }}
+          EXPECTED_HEIGHT: ${{ inputs.renderer == 'blender' && format('{0}', 960 * fromJSON(inputs.blender_scale)) || '960' }}
+
+      - name: Write job metadata
+        run: |
+          python3 - <<'PY'
+          import json, os
+          data = {
+            "job_id": os.environ["GITHUB_RUN_ID"],
+            "attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+            "commit": os.environ["GITHUB_SHA"],
+            "renderer": os.environ["RENDERER"],
+            "status": "preview_validated",
+            "output": "preview.png",
+            "width": int(os.environ["WIDTH"]),
+            "height": int(os.environ["HEIGHT"]),
+          }
+          with open("artifacts/job-summary.json", "w") as f:
+            json.dump(data, f, indent=2)
+            f.write("\\n")
+          print(json.dumps(data))
+          PY
+        env:
+          RENDERER: ${{ inputs.renderer }}
+          WIDTH: ${{ inputs.renderer == 'blender' && format('{0}', 540 * fromJSON(inputs.blender_scale)) || '540' }}
+          HEIGHT: ${{ inputs.renderer == 'blender' && format('{0}', 960 * fromJSON(inputs.blender_scale)) || '960' }}
+
+      - name: Upload render job artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloud-preview-${{ inputs.renderer }}-${{ github.run_id }}
+          path: artifacts/
+          retention-days: 7
