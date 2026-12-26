@@ -94,9 +94,6 @@ jobs:
           assert max(stats.stddev) > 15, stats.stddev
           print("PREVIEW_OK", image.size, "stddev=", stats.stddev)
           PY
-        env:
-          EXPECTED_WIDTH: ${{ inputs.renderer == 'blender' && format('{0}', 540 * fromJSON(inputs.blender_scale)) || '540' }}
-          EXPECTED_HEIGHT: ${{ inputs.renderer == 'blender' && format('{0}', 960 * fromJSON(inputs.blender_scale)) || '960' }}
 
       - name: Write job metadata
         run: |
