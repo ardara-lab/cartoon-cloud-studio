@@ -192,6 +192,41 @@ function createServer() {
   );
 
   server.registerTool(
+    "get_animation_job_status",
+    {
+      description: "Get the status of a semantic animation MP4 render and its GitHub Actions artifact metadata. The artifact download URL is an authenticated ZIP archive, not a direct MP4 link; direct MP4 streaming is not yet configured.",
+      inputSchema: {
+        run_id: z.number().int().positive().describe("GitHub Actions animation workflow run ID"),
+      },
+    },
+    async ({ run_id }) => {
+      const run = await githubRequest(`/actions/runs/${run_id}`);
+      if (run.path !== `.github/workflows/${bindings.GITHUB_VIDEO_WORKFLOW}`) {
+        throw new Error("The supplied run ID is not from the configured animation workflow.");
+      }
+      const artifactsData = await githubRequest(`/actions/runs/${run_id}/artifacts`);
+      const artifacts = Array.isArray(artifactsData.artifacts) ? artifactsData.artifacts : [];
+      const result = {
+        id: run.id,
+        name: run.name,
+        status: run.status,
+        conclusion: run.conclusion,
+        html_url: run.html_url,
+        created_at: run.created_at,
+        updated_at: run.updated_at,
+        artifacts: artifacts.map((item: any) => ({
+          name: item.name,
+          size_in_bytes: item.size_in_bytes,
+          expired: item.expired,
+          archive_download_url: item.archive_download_url,
+        })),
+        download_note: "GitHub Actions artifacts are ZIP archives and require GitHub authentication. Direct MP4 download through Claude requires the Cloudflare R2 delivery layer, which is not deployed.",
+      };
+      return { content: [{ type: "text", text: JSON.stringify(result) }] };
+    },
+  );
+
+  server.registerTool(
     "get_render_job_status",
     {
       description: "Get the status and downloadable artifact metadata for a specific GitHub Actions preview render run ID.",
