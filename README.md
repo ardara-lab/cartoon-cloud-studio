@@ -42,6 +42,7 @@ Cloud-first toolkit for producing short 3D cartoon videos from a mobile browser 
 - [Reference visual standard](docs/REFERENCE_VISUAL_STANDARD.md)
 - [Cloud renderer benchmark results](docs/RENDER_BENCHMARK_RESULTS.md)
 - [Cloud render job workflow](.github/workflows/cloud-render-job.yml) — manually triggerable still-preview job for Blender or Three.js.
+- [Remote MCP gateway scaffold](services/mcp-gateway/README.md) — authenticated Streamable HTTP control plane; deployment and end-to-end connector tests are pending.
 
 ## Current limitations
 
