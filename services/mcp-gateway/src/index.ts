@@ -3,13 +3,15 @@ import { createMcpHandler } from "agents/mcp/server";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
 
-interface Env {
-  MCP_API_TOKEN: string;
-  GITHUB_TOKEN: string;
-  GITHUB_OWNER: string;
-  GITHUB_REPO: string;
-  GITHUB_REF: string;
-  GITHUB_WORKFLOW: string;
+declare global {
+  interface Env {
+    MCP_API_TOKEN: string;
+    GITHUB_TOKEN: string;
+    GITHUB_OWNER: string;
+    GITHUB_REPO: string;
+    GITHUB_REF: string;
+    GITHUB_WORKFLOW: string;
+  }
 }
 
 const apiVersion = "2022-11-28";
