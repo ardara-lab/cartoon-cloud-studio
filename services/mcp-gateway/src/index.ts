@@ -1,0 +1,179 @@
+import { McpServer } from "@modelcontextprotocol/server";
+import { createMcpHandler } from "agents/mcp/server";
+import { env } from "cloudflare:workers";
+import { z } from "zod";
+
+interface Env {
+  MCP_API_TOKEN: string;
+  GITHUB_TOKEN: string;
+  GITHUB_OWNER: string;
+  GITHUB_REPO: string;
+  GITHUB_REF: string;
+  GITHUB_WORKFLOW: string;
+}
+
+const apiVersion = "2022-11-28";
+const githubHeaders = () => ({
+  Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+  Accept: "application/vnd.github+json",
+  "X-GitHub-Api-Version": apiVersion,
+  "User-Agent": "cartoon-cloud-studio-mcp",
+  "Content-Type": "application/json",
+});
+
+function constantTimeTokenMatch(actual: string, expected: string): boolean {
+  const a = new TextEncoder().encode(actual);
+  const b = new TextEncoder().encode(expected);
+  let diff = a.length ^ b.length;
+  const size = Math.max(a.length, b.length);
+  for (let i = 0; i < size; i++) diff |= (a[i] ?? 0) ^ (b[i] ?? 0);
+  return diff === 0;
+}
+
+async function githubRequest(path: string, init: RequestInit = {}) {
+  if (!env.GITHUB_TOKEN) throw new Error("GITHUB_TOKEN is not configured.");
+  const response = await fetch(`https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}${path}`, {
+    ...init,
+    headers: { ...githubHeaders(), ...(init.headers ?? {}) },
+  });
+  const body = await response.text();
+  if (!response.ok) {
+    throw new Error(`GitHub API ${response.status}: ${body.slice(0, 1200)}`);
+  }
+  return body ? JSON.parse(body) as Record<string, unknown> : {};
+}
+
+function createServer() {
+  const server = new McpServer({
+    name: "Cartoon Cloud Studio",
+    version: "0.1.0",
+  });
+
+  server.registerTool(
+    "service_health",
+    { description: "Check whether the Cartoon Cloud Studio MCP gateway is ready. Does not start a render." },
+    async () => ({
+      content: [{ type: "text", text: JSON.stringify({
+        service: "cartoon-cloud-studio-mcp",
+        status: "ready",
+        renderer_workflow: env.GITHUB_WORKFLOW,
+        configured: Boolean(env.MCP_API_TOKEN && env.GITHUB_TOKEN),
+      }) }],
+    }),
+  );
+
+  server.registerTool(
+    "submit_preview_render",
+    {
+      description: "Start a cloud still-image preview render using the repository's GitHub Actions workflow. This is not an animation or MP4 job. Requires GitHub Actions write permission on the configured repository.",
+      inputSchema: {
+        renderer: z.enum(["blender", "threejs"]).default("blender").describe("Preview renderer"),
+        blender_scale: z.enum(["1", "2"]).default("1").describe("Blender image scale; ignored for Three.js"),
+      },
+      outputSchema: {
+        accepted: z.boolean(),
+        renderer: z.string(),
+        ref: z.string(),
+        workflow: z.string(),
+        note: z.string(),
+      },
+    },
+    async ({ renderer, blender_scale }) => {
+      await githubRequest(`/actions/workflows/${env.GITHUB_WORKFLOW}/dispatches`, {
+        method: "POST",
+        body: JSON.stringify({
+          ref: env.GITHUB_REF,
+          inputs: { renderer, blender_scale },
+        }),
+      });
+      const result = {
+        accepted: true,
+        renderer,
+        ref: env.GITHUB_REF,
+        workflow: env.GITHUB_WORKFLOW,
+        note: "GitHub accepted the dispatch request. Query recent_render_jobs to obtain the run ID and status.",
+      };
+      return { structuredContent: result, content: [{ type: "text", text: JSON.stringify(result) }] };
+    },
+  );
+
+  server.registerTool(
+    "recent_render_jobs",
+    {
+      description: "List recent Cartoon Cloud Studio cloud preview render jobs, including run IDs, status, result, and GitHub links.",
+      inputSchema: {
+        limit: z.number().int().min(1).max(10).default(5),
+      },
+    },
+    async ({ limit }) => {
+      const query = new URLSearchParams({
+        branch: env.GITHUB_REF,
+        event: "workflow_dispatch",
+        per_page: String(limit),
+      });
+      const data = await githubRequest(`/actions/workflows/${env.GITHUB_WORKFLOW}/runs?${query}`);
+      const runs = Array.isArray(data.workflow_runs) ? data.workflow_runs : [];
+      const result = runs.map((item: any) => ({
+        id: item.id,
+        status: item.status,
+        conclusion: item.conclusion,
+        created_at: item.created_at,
+        html_url: item.html_url,
+        head_sha: item.head_sha,
+      }));
+      return { content: [{ type: "text", text: JSON.stringify(result) }] };
+    },
+  );
+
+  server.registerTool(
+    "get_render_job_status",
+    {
+      description: "Get the status and downloadable artifact metadata for a specific GitHub Actions preview render run ID.",
+      inputSchema: {
+        run_id: z.number().int().positive().describe("GitHub Actions workflow run ID"),
+      },
+    },
+    async ({ run_id }) => {
+      const run = await githubRequest(`/actions/runs/${run_id}`);
+      const artifactsData = await githubRequest(`/actions/runs/${run_id}/artifacts`);
+      const artifacts = Array.isArray(artifactsData.artifacts) ? artifactsData.artifacts : [];
+      const result = {
+        id: run.id,
+        name: run.name,
+        status: run.status,
+        conclusion: run.conclusion,
+        html_url: run.html_url,
+        created_at: run.created_at,
+        updated_at: run.updated_at,
+        artifacts: artifacts.map((item: any) => ({
+          name: item.name,
+          size_in_bytes: item.size_in_bytes,
+          expired: item.expired,
+          archive_download_url: item.archive_download_url,
+        })),
+      };
+      return { content: [{ type: "text", text: JSON.stringify(result) }] };
+    },
+  );
+
+  return server;
+}
+
+const mcpHandler = createMcpHandler(createServer, { route: "/mcp" });
+
+export default {
+  async fetch(request: Request, _workerEnv: Env, ctx: ExecutionContext): Promise<Response> {
+    const url = new URL(request.url);
+    if (url.pathname === "/healthz" && request.method === "GET") {
+      return Response.json({ service: "cartoon-cloud-studio-mcp", status: "ok" });
+    }
+    if (url.pathname !== "/mcp") return new Response("Not found", { status: 404 });
+    if (!env.MCP_API_TOKEN) return new Response("MCP gateway is not configured", { status: 503 });
+    const authorization = request.headers.get("Authorization") ?? "";
+    const supplied = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+    if (!constantTimeTokenMatch(supplied, env.MCP_API_TOKEN)) {
+      return new Response("Unauthorized", { status: 401, headers: { "WWW-Authenticate": "Bearer" } });
+    }
+    return mcpHandler(request, _workerEnv, ctx);
+  },
+};
