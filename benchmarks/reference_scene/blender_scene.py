@@ -165,11 +165,11 @@ def main():
         camera.location = (0.0, -10.8, 3.1)
         camera.data.lens = 48
         camera.keyframe_insert(data_path="location", frame=scene.frame_start)
-        camera.keyframe_insert(data_path="lens", frame=scene.frame_start)
+        camera.data.keyframe_insert(data_path="lens", frame=scene.frame_start)
         camera.location = (0.0, -10.35, 3.1)
         camera.data.lens = 49.5
         camera.keyframe_insert(data_path="location", frame=scene.frame_end)
-        camera.keyframe_insert(data_path="lens", frame=scene.frame_end)
+        camera.data.keyframe_insert(data_path="lens", frame=scene.frame_end)
         if head:
             head.rotation_euler[1] = -0.08
             head.keyframe_insert(data_path="rotation_euler", frame=scene.frame_start)
