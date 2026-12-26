@@ -10,6 +10,7 @@ interface Bindings {
   GITHUB_REPO: string;
   GITHUB_REF: string;
   GITHUB_WORKFLOW: string;
+  GITHUB_VIDEO_WORKFLOW: string;
 }
 
 const bindings = env as unknown as Bindings;
@@ -96,6 +97,69 @@ function createServer() {
         note: "GitHub accepted the dispatch request. Query recent_render_jobs to obtain the run ID and status.",
       };
       return { structuredContent: result, content: [{ type: "text", text: JSON.stringify(result) }] };
+    },
+  );
+
+  server.registerTool(
+    "submit_animation_render",
+    {
+      description: "Start a cloud Blender MP4 render driven by the semantic animation action library. Returns immediately with an accepted dispatch; use recent_animation_jobs and get_render_job_status to monitor it.",
+      inputSchema: {
+        action: z.enum(["idle", "look_left", "look_right", "wave", "look_around_then_wave"]).default("look_around_then_wave"),
+        duration_seconds: z.enum(["2", "3", "4"]).default("4"),
+      },
+      outputSchema: {
+        accepted: z.boolean(),
+        action: z.string(),
+        duration_seconds: z.string(),
+        ref: z.string(),
+        workflow: z.string(),
+        note: z.string(),
+      },
+    },
+    async ({ action, duration_seconds }) => {
+      await githubRequest(`/actions/workflows/${bindings.GITHUB_VIDEO_WORKFLOW}/dispatches`, {
+        method: "POST",
+        body: JSON.stringify({
+          ref: bindings.GITHUB_REF,
+          inputs: { action, duration_seconds },
+        }),
+      });
+      const result = {
+        accepted: true,
+        action,
+        duration_seconds,
+        ref: bindings.GITHUB_REF,
+        workflow: bindings.GITHUB_VIDEO_WORKFLOW,
+        note: "GitHub accepted the animation render dispatch. Use recent_animation_jobs to obtain the run ID and status.",
+      };
+      return { structuredContent: result, content: [{ type: "text", text: JSON.stringify(result) }] };
+    },
+  );
+
+  server.registerTool(
+    "recent_animation_jobs",
+    {
+      description: "List recent semantic animation MP4 render jobs, including run IDs, status, conclusion, and GitHub links.",
+      inputSchema: { limit: z.number().int().min(1).max(10).default(5) },
+    },
+    async ({ limit }) => {
+      const query = new URLSearchParams({
+        branch: bindings.GITHUB_REF,
+        event: "workflow_dispatch",
+        per_page: String(limit),
+      });
+      const data = await githubRequest(`/actions/workflows/${bindings.GITHUB_VIDEO_WORKFLOW}/runs?${query}`);
+      const runs = Array.isArray(data.workflow_runs) ? data.workflow_runs : [];
+      const result = runs.map((item: any) => ({
+        id: item.id,
+        status: item.status,
+        conclusion: item.conclusion,
+        created_at: item.created_at,
+        html_url: item.html_url,
+        head_sha: item.head_sha,
+      }));
+      return { content: [{ type: "text", text: JSON.stringify(result) }] };
     },
   );
 
