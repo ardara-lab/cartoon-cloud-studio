@@ -162,6 +162,25 @@ def main():
         scene.frame_end = cfg.duration_seconds * scene.render.fps
         camera = scene.camera
         head = bpy.data.objects.get("2D character head")
+        # Keep the head mesh and all facial features together around one pivot.
+        # Parenting preserves each object's world transform before animation.
+        if head:
+            pivot = bpy.data.objects.new("Character head animation pivot", None)
+            bpy.context.collection.objects.link(pivot)
+            pivot.location = head.location
+            pivot.empty_display_type = "SPHERE"
+            pivot.empty_display_size = 0.12
+            face_parts = [
+                head,
+                bpy.data.objects.get("Eye"),
+                bpy.data.objects.get("Eye.001"),
+                bpy.data.objects.get("Mouth"),
+            ]
+            for part in face_parts:
+                if part:
+                    world_matrix = part.matrix_world.copy()
+                    part.parent = pivot
+                    part.matrix_world = world_matrix
         camera.location = (0.0, -10.8, 3.1)
         camera.data.lens = 48
         camera.keyframe_insert(data_path="location", frame=scene.frame_start)
@@ -171,10 +190,10 @@ def main():
         camera.keyframe_insert(data_path="location", frame=scene.frame_end)
         camera.data.keyframe_insert(data_path="lens", frame=scene.frame_end)
         if head:
-            head.rotation_euler[1] = -0.08
-            head.keyframe_insert(data_path="rotation_euler", frame=scene.frame_start)
-            head.rotation_euler[1] = 0.08
-            head.keyframe_insert(data_path="rotation_euler", frame=scene.frame_end)
+            pivot.rotation_euler[1] = -0.08
+            pivot.keyframe_insert(data_path="rotation_euler", frame=scene.frame_start)
+            pivot.rotation_euler[1] = 0.08
+            pivot.keyframe_insert(data_path="rotation_euler", frame=scene.frame_end)
         if scene.animation_data and scene.animation_data.action:
             for fcurve in scene.animation_data.action.fcurves:
                 for key in fcurve.keyframe_points:
