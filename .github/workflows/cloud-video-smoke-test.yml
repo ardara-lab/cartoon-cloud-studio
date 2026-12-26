@@ -16,6 +16,17 @@ on:
           - "2"
           - "3"
           - "4"
+      action:
+        description: Semantic character action
+        required: true
+        default: look_around_then_wave
+        type: choice
+        options:
+          - idle
+          - look_left
+          - look_right
+          - wave
+          - look_around_then_wave
 
 permissions:
   contents: read
@@ -33,12 +44,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y blender ffmpeg libegl1 libgl1 libgles2
 
-      - name: Render 2-second MP4
+      - name: Render semantic-action MP4
         run: |
           set -euo pipefail
           mkdir -p artifacts
           blender --version
-          blender --background --factory-startup --python benchmarks/reference_scene/blender_scene.py -- --video --duration-seconds "${{ inputs.duration_seconds || '2' }}" --output artifacts/preview.mp4
+          blender --background --factory-startup --python benchmarks/reference_scene/blender_scene.py -- --video --duration-seconds "${{ inputs.duration_seconds || '2' }}" --action "${{ inputs.action || 'look_around_then_wave' }}" --output artifacts/preview.mp4
           test -s artifacts/preview.mp4
 
       - name: Validate MP4 stream
@@ -62,6 +73,6 @@ jobs:
       - name: Upload MP4 smoke-test artifact
         uses: actions/upload-artifact@v4
         with:
-          name: first-video-${{ github.run_id }}
+          name: animation-${{ github.run_id }}
           path: artifacts/
           retention-days: 7
