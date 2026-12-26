@@ -19,6 +19,11 @@ on:
           - "1"
           - "2"
         default: "1"
+  push:
+    paths:
+      - "benchmarks/reference_scene/**"
+      - "benchmarks/threejs/**"
+      - ".github/workflows/cloud-render-job.yml"
 
 permissions:
   contents: read
@@ -27,12 +32,15 @@ jobs:
   render:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      RENDERER: ${{ inputs.renderer || 'blender' }}
+      BLENDER_SCALE: ${{ inputs.blender_scale || '1' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Install Blender
-        if: inputs.renderer == 'blender'
+        if: env.RENDERER == 'blender'
         run: |
           sudo apt-get update
           sudo apt-get install -y blender libegl1 libgl1 libgles2
@@ -43,29 +51,29 @@ jobs:
           sudo apt-get install -y python3-pil
 
       - name: Set up Node
-        if: inputs.renderer == 'threejs'
+        if: env.RENDERER == 'threejs'
         uses: actions/setup-node@v4
         with:
           node-version: 22
 
       - name: Install Three.js and Chromium
-        if: inputs.renderer == 'threejs'
+        if: env.RENDERER == 'threejs'
         working-directory: benchmarks/threejs
         run: |
           npm install
           npx playwright install --with-deps chromium
 
       - name: Render with Blender
-        if: inputs.renderer == 'blender'
+        if: env.RENDERER == 'blender'
         run: |
           set -euo pipefail
           mkdir -p artifacts
           blender --version
-          blender --background --factory-startup --python benchmarks/reference_scene/blender_scene.py -- --output artifacts/preview.png --scale "${{ inputs.blender_scale }}"
+          blender --background --factory-startup --python benchmarks/reference_scene/blender_scene.py -- --output artifacts/preview.png --scale "$BLENDER_SCALE"
           test -s artifacts/preview.png
 
       - name: Render with Three.js
-        if: inputs.renderer == 'threejs'
+        if: env.RENDERER == 'threejs'
         run: |
           set -euo pipefail
           mkdir -p artifacts
@@ -76,9 +84,9 @@ jobs:
       - name: Validate preview
         run: |
           set -euo pipefail
-          if [ "${{ inputs.renderer }}" = "blender" ]; then
-            EXPECTED_WIDTH=$((540 * ${{ inputs.blender_scale }}))
-            EXPECTED_HEIGHT=$((960 * ${{ inputs.blender_scale }}))
+          if [ "$RENDERER" = "blender" ]; then
+            EXPECTED_WIDTH=$((540 * BLENDER_SCALE))
+            EXPECTED_HEIGHT=$((960 * BLENDER_SCALE))
           else
             EXPECTED_WIDTH=540
             EXPECTED_HEIGHT=960
@@ -97,9 +105,9 @@ jobs:
 
       - name: Write job metadata
         run: |
-          if [ "${{ inputs.renderer }}" = "blender" ]; then
-            WIDTH=$((540 * ${{ inputs.blender_scale }}))
-            HEIGHT=$((960 * ${{ inputs.blender_scale }}))
+          if [ "$RENDERER" = "blender" ]; then
+            WIDTH=$((540 * BLENDER_SCALE))
+            HEIGHT=$((960 * BLENDER_SCALE))
           else
             WIDTH=540
             HEIGHT=960
@@ -119,15 +127,13 @@ jobs:
           }
           with open("artifacts/job-summary.json", "w") as f:
             json.dump(data, f, indent=2)
-            f.write("\n")
+            f.write("\\n")
           print(json.dumps(data))
           PY
-        env:
-          RENDERER: ${{ inputs.renderer }}
 
       - name: Upload render job artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: cloud-preview-${{ inputs.renderer }}-${{ github.run_id }}
+          name: cloud-preview-${{ env.RENDERER }}-${{ github.run_id }}
           path: artifacts/
           retention-days: 7
