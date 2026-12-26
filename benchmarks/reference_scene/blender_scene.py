@@ -10,6 +10,10 @@ import sys
 import bpy
 from mathutils import Vector
 
+# Load the shared semantic action library when Blender runs from the repository root.
+sys.path.insert(0, os.getcwd())
+from animation.action_library import compile_action, supported_actions
+
 
 def args_after_double_dash():
     argv = sys.argv
@@ -19,6 +23,7 @@ def args_after_double_dash():
     parser.add_argument("--scale", type=int, choices=(1, 2), default=1)
     parser.add_argument("--video", action="store_true", help="Render a short H.264 camera-motion proof-of-concept")
     parser.add_argument("--duration-seconds", type=int, choices=(2, 3, 4), default=2)
+    parser.add_argument("--action", choices=("idle", "look_left", "look_right", "wave", "look_around_then_wave"), default="look_around_then_wave")
     return parser.parse_args(argv)
 
 
@@ -165,32 +170,49 @@ def main():
     scene.view_settings.look = "Medium High Contrast"
     scene.render.filepath = os.path.abspath(cfg.output)
     if cfg.video:
-        # Minimal motion proof: a restrained camera push-in and character head turn.
-        # This validates MP4 encoding only; it is not the final character animation system.
+        # Renderer adapter: translate semantic action-library channels to this Blender rig.
+        # Default action is intentionally simple; CI can override it via --action.
         scene.render.fps = 30
         scene.frame_start = 1
         scene.frame_end = cfg.duration_seconds * scene.render.fps
         camera = scene.camera
         head = bpy.data.objects.get("2D character head")
-        # Keep the head mesh and all facial features together around one pivot.
-        # Parenting preserves each object's world transform before animation.
-        if head:
-            pivot = bpy.data.objects.new("Character head animation pivot", None)
+
+        def make_pivot(part, name, world_location=None):
+            if not part:
+                return None
+            pivot = bpy.data.objects.new(name, None)
             bpy.context.collection.objects.link(pivot)
-            pivot.location = head.location
-            pivot.empty_display_type = "SPHERE"
-            pivot.empty_display_size = 0.12
-            face_parts = [
-                head,
-                bpy.data.objects.get("Eye"),
-                bpy.data.objects.get("Eye.001"),
-                bpy.data.objects.get("Mouth"),
-            ]
-            for part in face_parts:
-                if part:
-                    world_matrix = part.matrix_world.copy()
-                    part.parent = pivot
-                    part.matrix_world = world_matrix
+            pivot.location = world_location if world_location is not None else part.location
+            pivot.empty_display_type = "CIRCLE"
+            pivot.empty_display_size = 0.10
+            world_matrix = part.matrix_world.copy()
+            part.parent = pivot
+            part.matrix_world = world_matrix
+            return pivot
+
+        head_pivot = make_pivot(head, "Rig.Head")
+        # Keep eyes and mouth attached to the head pivot so yaw never separates the face.
+        for part_name in ("Eye", "Eye.001", "Mouth"):
+            part = bpy.data.objects.get(part_name)
+            if part and head_pivot:
+                world_matrix = part.matrix_world.copy()
+                part.parent = head_pivot
+                part.matrix_world = world_matrix
+
+        arm_parts = sorted(
+            [obj for obj in bpy.data.objects if obj.name.startswith("Character arm cutout")],
+            key=lambda obj: obj.location.x
+        )
+        leg_parts = sorted(
+            [obj for obj in bpy.data.objects if obj.name.startswith("Character leg cutout")],
+            key=lambda obj: obj.location.x
+        )
+        left_arm = make_pivot(arm_parts[0], "Rig.LeftArm", arm_parts[0].location + Vector((0, 0, 0.34))) if len(arm_parts) > 0 else None
+        right_arm = make_pivot(arm_parts[-1], "Rig.RightArm", arm_parts[-1].location + Vector((0, 0, 0.34))) if len(arm_parts) > 1 else None
+        left_leg = make_pivot(leg_parts[0], "Rig.LeftLeg", leg_parts[0].location + Vector((0, 0, 0.34))) if len(leg_parts) > 0 else None
+        right_leg = make_pivot(leg_parts[-1], "Rig.RightLeg", leg_parts[-1].location + Vector((0, 0, 0.34))) if len(leg_parts) > 1 else None
+
         camera.location = (-0.65, -10.8, 3.1)
         camera.data.lens = 48
         camera.keyframe_insert(data_path="location", frame=scene.frame_start)
@@ -199,72 +221,32 @@ def main():
         camera.data.lens = 49.5
         camera.keyframe_insert(data_path="location", frame=scene.frame_end)
         camera.data.keyframe_insert(data_path="lens", frame=scene.frame_end)
-        if head:
-            pivot.rotation_euler[1] = -0.08
-            pivot.keyframe_insert(data_path="rotation_euler", frame=scene.frame_start)
-            pivot.rotation_euler[1] = 0.08
-            pivot.keyframe_insert(data_path="rotation_euler", frame=scene.frame_end)
 
-        # Add simple articulated body motion around shoulder/hip pivots.
-        # The still-image benchmark remains unchanged; these controls are only
-        # created for the MP4 proof-of-concept.
-        def make_jointed_pivot(part, name, z_offset):
-            if not part:
-                return None
-            joint = bpy.data.objects.new(name, None)
-            bpy.context.collection.objects.link(joint)
-            joint.location = part.location + Vector((0.0, 0.0, z_offset))
-            joint.empty_display_type = "CIRCLE"
-            joint.empty_display_size = 0.08
-            world_matrix = part.matrix_world.copy()
-            part.parent = joint
-            part.matrix_world = world_matrix
-            return joint
+        rig = {
+            "head_yaw": (head_pivot, "rotation_euler", 2, 1.0),
+            "right_arm_raise": (right_arm, "rotation_euler", 1, -1.0),
+            "right_arm_wave": (right_arm, "rotation_euler", 0, 1.0),
+            "left_arm_swing": (left_arm, "rotation_euler", 1, 1.0),
+            "right_arm_swing": (right_arm, "rotation_euler", 1, -1.0),
+            "body_bob": (bpy.data.objects.get("2D character torso"), "location", 2, 1.0),
+        }
+        base_values = {}
+        for channel, (obj, data_path, axis, scale) in rig.items():
+            if obj:
+                base_values[channel] = getattr(obj, data_path)[axis]
 
-        arm_parts = sorted(
-            [obj for obj in bpy.data.objects if obj.name.startswith("Character arm cutout")],
-            key=lambda obj: obj.name
-        )
-        leg_parts = sorted(
-            [obj for obj in bpy.data.objects if obj.name.startswith("Character leg cutout")],
-            key=lambda obj: obj.name
-        )
-        arm_joints = [
-            make_jointed_pivot(part, f"Arm joint {index + 1}", 0.38)
-            for index, part in enumerate(arm_parts)
-        ]
-        leg_joints = [
-            make_jointed_pivot(part, f"Leg joint {index + 1}", 0.38)
-            for index, part in enumerate(leg_parts)
-        ]
-
-        midpoint = (scene.frame_start + scene.frame_end) // 2
-        if arm_joints:
-            # One arm lifts in a small wave while the other counterbalances.
-            for frame, angle in (
-                (scene.frame_start, 0.0),
-                (midpoint, -0.42),
-                (scene.frame_end, -0.12),
-            ):
-                arm_joints[-1].rotation_euler[1] = angle
-                arm_joints[-1].keyframe_insert(data_path="rotation_euler", frame=frame)
-        if len(arm_joints) > 1:
-            for frame, angle in (
-                (scene.frame_start, 0.0),
-                (midpoint, 0.12),
-                (scene.frame_end, 0.0),
-            ):
-                arm_joints[0].rotation_euler[1] = angle
-                arm_joints[0].keyframe_insert(data_path="rotation_euler", frame=frame)
-        for index, joint in enumerate(leg_joints):
-            phase = -1 if index == 0 else 1
-            for frame, angle in (
-                (scene.frame_start, 0.0),
-                (midpoint, phase * 0.10),
-                (scene.frame_end, 0.0),
-            ):
-                joint.rotation_euler[1] = angle
-                joint.keyframe_insert(data_path="rotation_euler", frame=frame)
+        timeline = compile_action(cfg.action, 0.0, float(cfg.duration_seconds))
+        for keyframe in timeline["keyframes"]:
+            frame = scene.frame_start + round(keyframe["time_seconds"] * scene.render.fps)
+            for channel, value in keyframe["pose"].items():
+                if channel not in rig:
+                    raise RuntimeError(f"Unsupported Blender rig channel: {channel}")
+                obj, data_path, axis, scale = rig[channel]
+                if obj is None:
+                    raise RuntimeError(f"Rig object missing for semantic channel: {channel}")
+                vector = getattr(obj, data_path)
+                vector[axis] = base_values[channel] + (value * scale if channel != "body_bob" else value)
+                obj.keyframe_insert(data_path=data_path, index=axis, frame=frame)
 
         if scene.animation_data and scene.animation_data.action:
             for fcurve in scene.animation_data.action.fcurves:
@@ -278,7 +260,7 @@ def main():
         bpy.ops.render.render(animation=True)
         if not os.path.isfile(cfg.output) or os.path.getsize(cfg.output) == 0:
             raise RuntimeError("Blender completed without producing a non-empty MP4")
-        print("BENCHMARK_VIDEO=" + os.path.abspath(cfg.output))
+        print("BENCHMARK_VIDEO=" + os.path.abspath(cfg.output) + " ACTION=" + cfg.action)
     else:
         bpy.ops.render.render(write_still=True)
         if not os.path.isfile(cfg.output) or os.path.getsize(cfg.output) == 0:
