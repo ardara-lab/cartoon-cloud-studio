@@ -4,7 +4,7 @@ Cloud-first toolkit for producing short 3D cartoon videos from a mobile browser 
 
 ## Project status
 
-**Stage: foundation / renderer proof-of-concept.** The Blender headless preview workflow has completed successfully on GitHub Actions (540×960 PNG, render validation, and artifact upload). This proves that a small cloud-side Blender render can run in CI; it does **not** prove production video rendering, GPU acceleration, a deployed service, or an end-to-end workflow. The Three.js benchmark is being repaired and re-tested.
+**Stage: foundation / renderer proof-of-concept.** Both Blender headless/EEVEE and Three.js 0.182 + Playwright Chromium preview workflows have completed successfully on GitHub Actions. Each produced and validated a 540×960 PNG and uploaded an artifact. This proves small cloud-side still renders can run in CI; it does **not** prove production video rendering, GPU acceleration, a deployed service, or an end-to-end workflow. The renderers currently have visible differences in lighting, shadows, and color treatment.
 
 ## Product goals
 
@@ -28,7 +28,7 @@ Cloud-first toolkit for producing short 3D cartoon videos from a mobile browser 
 
 - [ ] M0 — Repository foundation, requirements, threat model, and cost/limit matrix.
 - [x] M1 — Minimal scene schema and deterministic validation.
-- [ ] M2 — Headless preview renderer and visual regression fixtures (**partial**: Blender cloud PNG render passes; visual fidelity and Three.js parity are not yet approved).
+- [ ] M2 — Headless preview renderer and visual regression fixtures (**partial**: both cloud PNG renderers pass; visual quality, renderer parity, and reference match are not approved).
 - [ ] M3 — Hosted render job runner with artifacts and resumable status.
 - [ ] M4 — Remote MCP server with Claude-compatible authentication and tools.
 - [ ] M5 — Audio, TTS integration boundary, subtitles, and FFmpeg assembly.
@@ -40,7 +40,8 @@ Cloud-first toolkit for producing short 3D cartoon videos from a mobile browser 
 - [Development plan](docs/ROADMAP.md)
 - [Mobile-first operating model](docs/MOBILE_WORKFLOW.md)
 - [Reference visual standard](docs/REFERENCE_VISUAL_STANDARD.md)
+- [Cloud renderer benchmark results](docs/RENDER_BENCHMARK_RESULTS.md)
 
 ## Current limitations
 
-The Blender workflow currently renders a **single still preview**, not an animated scene or MP4. The preview is a technical smoke test and still has obvious composition and asset-detail gaps; it is not yet a visual-quality pass. There is no deployed MCP service, job queue, persistent production storage, audio pipeline, or verified end-to-end mobile workflow. GitHub Actions is a CI/benchmark runner with quotas and retention limits, not a promise of unlimited free production rendering. Provider free-tier availability, quotas, execution time, storage retention, and GPU availability must be checked before selecting a production runner.
+Both renderer workflows currently produce **single still previews**, not animated scenes or MP4. The images are technical smoke tests and still have composition, material, lighting, and asset-detail gaps; they are not visual-quality approvals. There is no deployed MCP service, job queue, persistent production storage, audio pipeline, or verified end-to-end mobile workflow. GitHub Actions is a CI/benchmark runner with quotas and artifact retention limits, not a promise of unlimited free production rendering. Provider free-tier availability, quotas, execution time, storage retention, and GPU availability must be checked before selecting a production runner.
