@@ -194,6 +194,68 @@ def main():
             pivot.keyframe_insert(data_path="rotation_euler", frame=scene.frame_start)
             pivot.rotation_euler[1] = 0.08
             pivot.keyframe_insert(data_path="rotation_euler", frame=scene.frame_end)
+
+        # Add simple articulated body motion around shoulder/hip pivots.
+        # The still-image benchmark remains unchanged; these controls are only
+        # created for the MP4 proof-of-concept.
+        def make_jointed_pivot(part, name, z_offset):
+            if not part:
+                return None
+            joint = bpy.data.objects.new(name, None)
+            bpy.context.collection.objects.link(joint)
+            joint.location = part.location + Vector((0.0, 0.0, z_offset))
+            joint.empty_display_type = "CIRCLE"
+            joint.empty_display_size = 0.08
+            world_matrix = part.matrix_world.copy()
+            part.parent = joint
+            part.matrix_world = world_matrix
+            return joint
+
+        arm_parts = sorted(
+            [obj for obj in bpy.data.objects if obj.name.startswith("Character arm cutout")],
+            key=lambda obj: obj.name
+        )
+        leg_parts = sorted(
+            [obj for obj in bpy.data.objects if obj.name.startswith("Character leg cutout")],
+            key=lambda obj: obj.name
+        )
+        arm_joints = [
+            make_jointed_pivot(part, f"Arm joint {index + 1}", 0.38)
+            for index, part in enumerate(arm_parts)
+        ]
+        leg_joints = [
+            make_jointed_pivot(part, f"Leg joint {index + 1}", 0.38)
+            for index, part in enumerate(leg_parts)
+        ]
+
+        midpoint = (scene.frame_start + scene.frame_end) // 2
+        if arm_joints:
+            # One arm lifts in a small wave while the other counterbalances.
+            for frame, angle in (
+                (scene.frame_start, 0.0),
+                (midpoint, -0.42),
+                (scene.frame_end, -0.12),
+            ):
+                arm_joints[-1].rotation_euler[1] = angle
+                arm_joints[-1].keyframe_insert(data_path="rotation_euler", frame=frame)
+        if len(arm_joints) > 1:
+            for frame, angle in (
+                (scene.frame_start, 0.0),
+                (midpoint, 0.12),
+                (scene.frame_end, 0.0),
+            ):
+                arm_joints[0].rotation_euler[1] = angle
+                arm_joints[0].keyframe_insert(data_path="rotation_euler", frame=frame)
+        for index, joint in enumerate(leg_joints):
+            phase = -1 if index == 0 else 1
+            for frame, angle in (
+                (scene.frame_start, 0.0),
+                (midpoint, phase * 0.10),
+                (scene.frame_end, 0.0),
+            ):
+                joint.rotation_euler[1] = angle
+                joint.keyframe_insert(data_path="rotation_euler", frame=frame)
+
         if scene.animation_data and scene.animation_data.action:
             for fcurve in scene.animation_data.action.fcurves:
                 for key in fcurve.keyframe_points:
