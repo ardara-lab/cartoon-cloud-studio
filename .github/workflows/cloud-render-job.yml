@@ -35,7 +35,12 @@ jobs:
         if: inputs.renderer == 'blender'
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender python3-pil libegl1 libgl1 libgles2
+          sudo apt-get install -y blender libegl1 libgl1 libgles2
+
+      - name: Install image inspector
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil
 
       - name: Set up Node
         if: inputs.renderer == 'threejs'
