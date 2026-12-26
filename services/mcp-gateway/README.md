@@ -6,10 +6,12 @@ This Worker is the lightweight control plane for Cartoon Cloud Studio. It expose
 
 - `service_health` — gateway readiness.
 - `submit_preview_render` — dispatch the existing GitHub Actions still-preview workflow.
+- `submit_animation_render` — dispatch a Blender MP4 render using a selected semantic action and duration.
+- `recent_animation_jobs` — list recent animation render jobs.
 - `recent_render_jobs` — list recent preview runs.
 - `get_render_job_status` — inspect a run and its artifact metadata.
 
-The current worker only dispatches still previews. It does not accept arbitrary scene JSON, produce animation, or export MP4.
+The worker now dispatches both still previews and semantic-action MP4 renders. Story-to-scene planning, arbitrary scene JSON, audio/TTS/subtitles, and direct artifact streaming are not implemented yet.
 
 ## Configuration
 
