@@ -239,14 +239,23 @@ def main():
         timeline = compile_action(cfg.action, 0.0, float(cfg.duration_seconds))
         for keyframe in timeline["keyframes"]:
             frame = scene.frame_start + round((keyframe["time_seconds"] / cfg.duration_seconds) * (scene.frame_end - scene.frame_start))
+            # Several semantic channels can drive one rig axis (e.g. arm raise + wave).
+            # Sum them before inserting one keyframe so one channel cannot overwrite another.
+            axis_values = {}
             for channel, value in keyframe["pose"].items():
                 if channel not in rig:
                     raise RuntimeError(f"Unsupported Blender rig channel: {channel}")
                 obj, data_path, axis, scale = rig[channel]
                 if obj is None:
                     raise RuntimeError(f"Rig object missing for semantic channel: {channel}")
-                vector = getattr(obj, data_path)
-                vector[axis] = base_values[channel] + (value * scale if channel != "body_bob" else value)
+                key = (obj.name, data_path, axis)
+                base = base_values[channel]
+                delta = value if channel == "body_bob" else value * scale
+                if key not in axis_values:
+                    axis_values[key] = [obj, data_path, axis, base, 0.0]
+                axis_values[key][4] += delta
+            for obj, data_path, axis, base, delta in axis_values.values():
+                getattr(obj, data_path)[axis] = base + delta
                 obj.keyframe_insert(data_path=data_path, index=axis, frame=frame)
 
         if scene.animation_data and scene.animation_data.action:
