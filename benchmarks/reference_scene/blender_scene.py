@@ -96,17 +96,23 @@ def main():
     for x, z, s in [(-3.1, 1.0, 0.7), (-2.8, 1.7, 0.52), (3.1, 1.0, 0.75), (3.25, 1.8, 0.55)]:
         uv_sphere("Stylized painted foliage cluster", (x, 1.8, z), (s, 0.42, s), leaf)
 
-    uv_sphere("2D character head", (-0.65, -0.35, 2.02), (0.48, 0.13, 0.48), skin)
-    cube("2D character torso", (-0.65, -0.34, 1.13), (0.72, 0.16, 1.05), cloth, 0.12)
-    for x, angle in [(-0.95, -0.25), (-0.35, 0.25)]:
-        limb = cube("Character arm cutout", (x, -0.45, 1.15), (0.16, 0.15, 0.9), skin, 0.07)
+    # Keep the character as one readable, front-facing cutout rig. All body
+    # parts share a common depth plane so perspective cannot separate the face
+    # from the torso or hide the body behind scene props.
+    character_x = -0.65
+    character_y = -0.82
+    uv_sphere("2D character head", (character_x, character_y, 2.12), (0.43, 0.13, 0.43), skin)
+    cube("2D character neck", (character_x, character_y, 1.68), (0.22, 0.14, 0.22), skin, 0.06)
+    cube("2D character torso", (character_x, character_y, 1.20), (0.58, 0.17, 0.82), cloth, 0.10)
+    for x, angle in [(character_x - 0.39, -0.12), (character_x + 0.39, 0.12)]:
+        limb = cube("Character arm cutout", (x, character_y - 0.015, 1.34), (0.15, 0.16, 0.76), skin, 0.07)
         limb.rotation_euler[1] = angle
-    for x, angle in [(-0.83, -0.08), (-0.47, 0.08)]:
-        leg = cube("Character leg cutout", (x, -0.4, 0.42), (0.19, 0.17, 0.85), ink, 0.06)
+    for x, angle in [(character_x - 0.17, -0.04), (character_x + 0.17, 0.04)]:
+        leg = cube("Character leg cutout", (x, character_y - 0.01, 0.49), (0.17, 0.17, 0.78), ink, 0.06)
         leg.rotation_euler[1] = angle
-    for x in (-0.81, -0.49):
-        uv_sphere("Eye", (x, -0.495, 2.1), (0.045, 0.025, 0.065), ink)
-    cube("Mouth", (-0.65, -0.50, 1.91), (0.16, 0.025, 0.035), ink, 0.01)
+    for x in (character_x - 0.14, character_x + 0.14):
+        uv_sphere("Eye", (x, character_y - 0.125, 2.17), (0.04, 0.025, 0.06), ink)
+    cube("Mouth", (character_x, character_y - 0.14, 1.99), (0.14, 0.025, 0.03), ink, 0.01)
 
     bpy.ops.object.light_add(type="AREA", location=(-3.5, -4.5, 7.0))
     key = bpy.context.object
@@ -125,10 +131,14 @@ def main():
     fill.data.size = 4.0
     aim(fill, (0, 1, 1.0))
 
-    bpy.ops.object.camera_add(location=(0.0, -10.8, 3.1))
+    bpy.ops.object.camera_add(location=(-0.65, -10.8, 3.1))
     camera = bpy.context.object
     camera.name = "Vertical benchmark camera"
-    aim(camera, (0.0, 1.05, 1.65))
+    aim(camera, (-0.65, 1.05, 1.65))
+    # Orthographic framing preserves the character's proportions and makes
+    # the layered set read consistently across the full vertical composition.
+    camera.data.type = "ORTHO"
+    camera.data.ortho_scale = 7.2
     camera.data.lens = 48
     bpy.context.scene.camera = camera
     camera.data.dof.use_dof = True
@@ -181,11 +191,11 @@ def main():
                     world_matrix = part.matrix_world.copy()
                     part.parent = pivot
                     part.matrix_world = world_matrix
-        camera.location = (0.0, -10.8, 3.1)
+        camera.location = (-0.65, -10.8, 3.1)
         camera.data.lens = 48
         camera.keyframe_insert(data_path="location", frame=scene.frame_start)
         camera.data.keyframe_insert(data_path="lens", frame=scene.frame_start)
-        camera.location = (0.0, -10.35, 3.1)
+        camera.location = (-0.65, -10.35, 3.1)
         camera.data.lens = 49.5
         camera.keyframe_insert(data_path="location", frame=scene.frame_end)
         camera.data.keyframe_insert(data_path="lens", frame=scene.frame_end)
