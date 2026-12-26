@@ -1,0 +1,10 @@
+name = "cartoon-cloud-studio-mcp"
+main = "src/index.ts"
+compatibility_date = "2026-12-26"
+workers_dev = true
+
+[vars]
+GITHUB_OWNER = "ardara-lab"
+GITHUB_REPO = "cartoon-cloud-studio"
+GITHUB_REF = "feat/reference-visual-standard"
+GITHUB_WORKFLOW = "cloud-render-job.yml"
