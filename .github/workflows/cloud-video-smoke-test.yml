@@ -1,0 +1,56 @@
+name: Cloud video smoke test
+
+on:
+  push:
+    paths:
+      - "benchmarks/reference_scene/**"
+      - ".github/workflows/cloud-video-smoke-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render-video:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Blender and FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender ffmpeg libegl1 libgl1 libgles2
+
+      - name: Render 2-second MP4
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          blender --version
+          blender --background --factory-startup --python benchmarks/reference_scene/blender_scene.py -- --video --duration-seconds 2 --output artifacts/preview.mp4
+          test -s artifacts/preview.mp4
+
+      - name: Validate MP4 stream
+        run: |
+          set -euo pipefail
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate -show_entries format=duration -of json artifacts/preview.mp4 > artifacts/video-probe.json
+          python3 - <<'PY'
+          import json
+          with open("artifacts/video-probe.json") as f:
+              data = json.load(f)
+          video = data["streams"][0]
+          duration = float(data["format"]["duration"])
+          assert video["codec_name"] == "h264", video
+          assert (video["width"], video["height"]) == (540, 960), video
+          assert video["r_frame_rate"] == "30/1", video
+          assert 1.8 <= duration <= 2.2, duration
+          print("MP4_OK", video, "duration_seconds=", duration)
+          PY
+
+      - name: Upload MP4 smoke-test artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloud-video-smoke-${{ github.run_id }}
+          path: artifacts/
+          retention-days: 7
