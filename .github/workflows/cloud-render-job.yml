@@ -83,6 +83,7 @@ jobs:
             EXPECTED_WIDTH=540
             EXPECTED_HEIGHT=960
           fi
+          export EXPECTED_WIDTH EXPECTED_HEIGHT
           python3 - <<'PY'
           import os
           from PIL import Image, ImageStat
@@ -99,6 +100,14 @@ jobs:
 
       - name: Write job metadata
         run: |
+          if [ "${{ inputs.renderer }}" = "blender" ]; then
+            WIDTH=$((540 * ${{ inputs.blender_scale }}))
+            HEIGHT=$((960 * ${{ inputs.blender_scale }}))
+          else
+            WIDTH=540
+            HEIGHT=960
+          fi
+          export WIDTH HEIGHT
           python3 - <<'PY'
           import json, os
           data = {
@@ -118,8 +127,6 @@ jobs:
           PY
         env:
           RENDERER: ${{ inputs.renderer }}
-          WIDTH: ${{ inputs.renderer == 'blender' && format('{0}', 540 * fromJSON(inputs.blender_scale)) || '540' }}
-          HEIGHT: ${{ inputs.renderer == 'blender' && format('{0}', 960 * fromJSON(inputs.blender_scale)) || '960' }}
 
       - name: Upload render job artifacts
         uses: actions/upload-artifact@v4
