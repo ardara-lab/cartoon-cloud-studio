@@ -3,20 +3,20 @@ import { createMcpHandler } from "agents/mcp/server";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
 
-declare global {
-  interface Env {
-    MCP_API_TOKEN: string;
-    GITHUB_TOKEN: string;
-    GITHUB_OWNER: string;
-    GITHUB_REPO: string;
-    GITHUB_REF: string;
-    GITHUB_WORKFLOW: string;
-  }
+interface Bindings {
+  MCP_API_TOKEN: string;
+  GITHUB_TOKEN: string;
+  GITHUB_OWNER: string;
+  GITHUB_REPO: string;
+  GITHUB_REF: string;
+  GITHUB_WORKFLOW: string;
 }
+
+const bindings = env as unknown as Bindings;
 
 const apiVersion = "2022-11-28";
 const githubHeaders = () => ({
-  Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+  Authorization: `Bearer ${bindings.GITHUB_TOKEN}`,
   Accept: "application/vnd.github+json",
   "X-GitHub-Api-Version": apiVersion,
   "User-Agent": "cartoon-cloud-studio-mcp",
@@ -33,8 +33,8 @@ function constantTimeTokenMatch(actual: string, expected: string): boolean {
 }
 
 async function githubRequest(path: string, init: RequestInit = {}) {
-  if (!env.GITHUB_TOKEN) throw new Error("GITHUB_TOKEN is not configured.");
-  const response = await fetch(`https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}${path}`, {
+  if (!bindings.GITHUB_TOKEN) throw new Error("GITHUB_TOKEN is not configured.");
+  const response = await fetch(`https://api.github.com/repos/${bindings.GITHUB_OWNER}/${bindings.GITHUB_REPO}${path}`, {
     ...init,
     headers: { ...githubHeaders(), ...(init.headers ?? {}) },
   });
@@ -58,8 +58,8 @@ function createServer() {
       content: [{ type: "text", text: JSON.stringify({
         service: "cartoon-cloud-studio-mcp",
         status: "ready",
-        renderer_workflow: env.GITHUB_WORKFLOW,
-        configured: Boolean(env.MCP_API_TOKEN && env.GITHUB_TOKEN),
+        renderer_workflow: bindings.GITHUB_WORKFLOW,
+        configured: Boolean(bindings.MCP_API_TOKEN && bindings.GITHUB_TOKEN),
       }) }],
     }),
   );
@@ -81,18 +81,18 @@ function createServer() {
       },
     },
     async ({ renderer, blender_scale }) => {
-      await githubRequest(`/actions/workflows/${env.GITHUB_WORKFLOW}/dispatches`, {
+      await githubRequest(`/actions/workflows/${bindings.GITHUB_WORKFLOW}/dispatches`, {
         method: "POST",
         body: JSON.stringify({
-          ref: env.GITHUB_REF,
+          ref: bindings.GITHUB_REF,
           inputs: { renderer, blender_scale },
         }),
       });
       const result = {
         accepted: true,
         renderer,
-        ref: env.GITHUB_REF,
-        workflow: env.GITHUB_WORKFLOW,
+        ref: bindings.GITHUB_REF,
+        workflow: bindings.GITHUB_WORKFLOW,
         note: "GitHub accepted the dispatch request. Query recent_render_jobs to obtain the run ID and status.",
       };
       return { structuredContent: result, content: [{ type: "text", text: JSON.stringify(result) }] };
@@ -109,11 +109,11 @@ function createServer() {
     },
     async ({ limit }) => {
       const query = new URLSearchParams({
-        branch: env.GITHUB_REF,
+        branch: bindings.GITHUB_REF,
         event: "workflow_dispatch",
         per_page: String(limit),
       });
-      const data = await githubRequest(`/actions/workflows/${env.GITHUB_WORKFLOW}/runs?${query}`);
+      const data = await githubRequest(`/actions/workflows/${bindings.GITHUB_WORKFLOW}/runs?${query}`);
       const runs = Array.isArray(data.workflow_runs) ? data.workflow_runs : [];
       const result = runs.map((item: any) => ({
         id: item.id,
@@ -164,16 +164,16 @@ function createServer() {
 const mcpHandler = createMcpHandler(createServer, { route: "/mcp" });
 
 export default {
-  async fetch(request: Request, _workerEnv: Env, ctx: ExecutionContext): Promise<Response> {
+  async fetch(request: Request, _workerEnv: Bindings, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/healthz" && request.method === "GET") {
       return Response.json({ service: "cartoon-cloud-studio-mcp", status: "ok" });
     }
     if (url.pathname !== "/mcp") return new Response("Not found", { status: 404 });
-    if (!env.MCP_API_TOKEN) return new Response("MCP gateway is not configured", { status: 503 });
+    if (!bindings.MCP_API_TOKEN) return new Response("MCP gateway is not configured", { status: 503 });
     const authorization = request.headers.get("Authorization") ?? "";
     const supplied = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
-    if (!constantTimeTokenMatch(supplied, env.MCP_API_TOKEN)) {
+    if (!constantTimeTokenMatch(supplied, bindings.MCP_API_TOKEN)) {
       return new Response("Unauthorized", { status: 401, headers: { "WWW-Authenticate": "Bearer" } });
     }
     return mcpHandler(request, _workerEnv, ctx);
