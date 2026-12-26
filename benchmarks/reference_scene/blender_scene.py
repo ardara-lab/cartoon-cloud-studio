@@ -17,6 +17,8 @@ def args_after_double_dash():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", default="artifacts/blender-reference.png")
     parser.add_argument("--scale", type=int, choices=(1, 2), default=1)
+    parser.add_argument("--video", action="store_true", help="Render a short H.264 camera-motion proof-of-concept")
+    parser.add_argument("--duration-seconds", type=int, choices=(2, 3, 4), default=2)
     return parser.parse_args(argv)
 
 
@@ -152,10 +154,45 @@ def main():
     scene.view_settings.view_transform = "Standard"
     scene.view_settings.look = "Medium High Contrast"
     scene.render.filepath = os.path.abspath(cfg.output)
-    bpy.ops.render.render(write_still=True)
-    if not os.path.isfile(cfg.output) or os.path.getsize(cfg.output) == 0:
-        raise RuntimeError("Blender completed without producing a non-empty output PNG")
-    print("BENCHMARK_RENDER=" + os.path.abspath(cfg.output))
+    if cfg.video:
+        # Minimal motion proof: a restrained camera push-in and character head turn.
+        # This validates MP4 encoding only; it is not the final character animation system.
+        scene.render.fps = 30
+        scene.frame_start = 1
+        scene.frame_end = cfg.duration_seconds * scene.render.fps
+        camera = scene.camera
+        head = bpy.data.objects.get("2D character head")
+        camera.location = (0.0, -10.8, 3.1)
+        camera.data.lens = 48
+        camera.keyframe_insert(data_path="location", frame=scene.frame_start)
+        camera.keyframe_insert(data_path="lens", frame=scene.frame_start)
+        camera.location = (0.0, -10.35, 3.1)
+        camera.data.lens = 49.5
+        camera.keyframe_insert(data_path="location", frame=scene.frame_end)
+        camera.keyframe_insert(data_path="lens", frame=scene.frame_end)
+        if head:
+            head.rotation_euler[1] = -0.08
+            head.keyframe_insert(data_path="rotation_euler", frame=scene.frame_start)
+            head.rotation_euler[1] = 0.08
+            head.keyframe_insert(data_path="rotation_euler", frame=scene.frame_end)
+        if scene.animation_data and scene.animation_data.action:
+            for fcurve in scene.animation_data.action.fcurves:
+                for key in fcurve.keyframe_points:
+                    key.interpolation = "BEZIER"
+        scene.render.image_settings.file_format = "FFMPEG"
+        scene.render.ffmpeg.format = "MPEG4"
+        scene.render.ffmpeg.codec = "H264"
+        scene.render.ffmpeg.constant_rate_factor = "MEDIUM"
+        scene.render.ffmpeg.audio_codec = "NONE"
+        bpy.ops.render.render(animation=True)
+        if not os.path.isfile(cfg.output) or os.path.getsize(cfg.output) == 0:
+            raise RuntimeError("Blender completed without producing a non-empty MP4")
+        print("BENCHMARK_VIDEO=" + os.path.abspath(cfg.output))
+    else:
+        bpy.ops.render.render(write_still=True)
+        if not os.path.isfile(cfg.output) or os.path.getsize(cfg.output) == 0:
+            raise RuntimeError("Blender completed without producing a non-empty output PNG")
+        print("BENCHMARK_RENDER=" + os.path.abspath(cfg.output))
 
 
 if __name__ == "__main__":
