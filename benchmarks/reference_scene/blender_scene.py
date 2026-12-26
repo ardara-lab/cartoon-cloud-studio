@@ -4,6 +4,7 @@ Usage:
   blender --background --factory-startup --python benchmarks/reference_scene/blender_scene.py -- --output artifacts/preview.png --scale 1
 """
 import argparse
+import math
 import os
 import sys
 
@@ -174,7 +175,7 @@ def main():
         # Default action is intentionally simple; CI can override it via --action.
         scene.render.fps = 30
         scene.frame_start = 1
-        scene.frame_end = cfg.duration_seconds * scene.render.fps
+        scene.frame_end = scene.frame_start + cfg.duration_seconds * scene.render.fps - 1
         camera = scene.camera
         head = bpy.data.objects.get("2D character head")
 
@@ -223,11 +224,11 @@ def main():
         camera.data.keyframe_insert(data_path="lens", frame=scene.frame_end)
 
         rig = {
-            "head_yaw": (head_pivot, "rotation_euler", 2, 1.0),
-            "right_arm_raise": (right_arm, "rotation_euler", 1, -1.0),
-            "right_arm_wave": (right_arm, "rotation_euler", 0, 1.0),
-            "left_arm_swing": (left_arm, "rotation_euler", 1, 1.0),
-            "right_arm_swing": (right_arm, "rotation_euler", 1, -1.0),
+            "head_yaw": (head_pivot, "rotation_euler", 2, math.pi / 180.0),
+            "right_arm_raise": (right_arm, "rotation_euler", 1, -math.pi / 180.0),
+            "right_arm_wave": (right_arm, "rotation_euler", 0, math.pi / 180.0),
+            "left_arm_swing": (left_arm, "rotation_euler", 1, math.pi / 180.0),
+            "right_arm_swing": (right_arm, "rotation_euler", 1, -math.pi / 180.0),
             "body_bob": (bpy.data.objects.get("2D character torso"), "location", 2, 1.0),
         }
         base_values = {}
@@ -237,7 +238,7 @@ def main():
 
         timeline = compile_action(cfg.action, 0.0, float(cfg.duration_seconds))
         for keyframe in timeline["keyframes"]:
-            frame = scene.frame_start + round(keyframe["time_seconds"] * scene.render.fps)
+            frame = scene.frame_start + round((keyframe["time_seconds"] / cfg.duration_seconds) * (scene.frame_end - scene.frame_start))
             for channel, value in keyframe["pose"].items():
                 if channel not in rig:
                     raise RuntimeError(f"Unsupported Blender rig channel: {channel}")
