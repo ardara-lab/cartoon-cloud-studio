@@ -4,7 +4,7 @@ Cloud-first toolkit for producing short 3D cartoon videos from a mobile browser 
 
 ## Project status
 
-**Stage: foundation / renderer proof-of-concept.** Both Blender headless/EEVEE and Three.js 0.182 + Playwright Chromium preview workflows have completed successfully on GitHub Actions. Each produced and validated a 540×960 PNG and uploaded an artifact. This proves small cloud-side still renders can run in CI; it does **not** prove production video rendering, GPU acceleration, a deployed service, or an end-to-end workflow. The renderers currently have visible differences in lighting, shadows, and color treatment.
+**Stage: foundation / renderer proof-of-concept.** Both Blender headless/EEVEE and Three.js 0.182 + Playwright Chromium preview workflows have completed successfully on GitHub Actions. The cloud-render job also completed a Blender 540×960 PNG render, validation, metadata generation, and artifact upload. A separate two-second Blender H.264 MP4 smoke test is now being added; until its workflow passes, video rendering remains unverified. The renderers currently have visible differences in lighting, shadows, and color treatment.
 
 ## Product goals
 
@@ -28,10 +28,10 @@ Cloud-first toolkit for producing short 3D cartoon videos from a mobile browser 
 
 - [ ] M0 — Repository foundation, requirements, threat model, and cost/limit matrix.
 - [x] M1 — Minimal scene schema and deterministic validation.
-- [ ] M2 — Headless preview renderer and visual regression fixtures (**partial**: both cloud PNG renderers pass; visual quality, renderer parity, and reference match are not approved).
-- [ ] M3 — Hosted render job runner with artifacts and resumable status.
+- [ ] M2 — Headless preview renderer and visual regression fixtures (**partial**: Blender and Three.js cloud PNG renderers pass; visual quality, renderer parity, and reference match are not approved).
+- [ ] M3 — Hosted render job runner with artifacts and resumable status (**partial**: GitHub Actions still-preview job and artifact upload pass; job queue/resume/cancel are not implemented).
 - [ ] M4 — Remote MCP server with Claude-compatible authentication and tools.
-- [ ] M5 — Audio, TTS integration boundary, subtitles, and FFmpeg assembly.
+- [ ] M5 — Audio, TTS integration boundary, subtitles, and FFmpeg assembly (**in progress**: a short silent H.264 MP4 smoke-test workflow has been added; audio/TTS/subtitles are not implemented).
 - [ ] M6 — End-to-end mobile-browser setup guide and tested sample production.
 
 ## Documentation
@@ -41,7 +41,8 @@ Cloud-first toolkit for producing short 3D cartoon videos from a mobile browser 
 - [Mobile-first operating model](docs/MOBILE_WORKFLOW.md)
 - [Reference visual standard](docs/REFERENCE_VISUAL_STANDARD.md)
 - [Cloud renderer benchmark results](docs/RENDER_BENCHMARK_RESULTS.md)
-- [Cloud render job workflow](.github/workflows/cloud-render-job.yml) — manually triggerable still-preview job for Blender or Three.js.
+- [Cloud render job workflow](.github/workflows/cloud-render-job.yml) — still-preview job for Blender or Three.js.
+- [Cloud video smoke test](.github/workflows/cloud-video-smoke-test.yml) — two-second silent H.264 encoding proof-of-concept; validation pending.
 - [Remote MCP gateway scaffold](services/mcp-gateway/README.md) — authenticated Streamable HTTP control plane; deployment and end-to-end connector tests are pending.
 
 ## Current limitations
